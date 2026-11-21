@@ -373,7 +373,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("phase")
     p.add_argument("--as", dest="as_role")
     p.add_argument("--timeout", type=int, default=1800)
-    p.add_argument("command", nargs=argparse.REMAINDER)
+    # `nargs="*"` rather than REMAINDER: REMAINDER would swallow `--as` too.
+    p.add_argument("command", nargs="*", help="the command to run, after --")
     p.set_defaults(func=cmd_prove)
 
     p = sub.add_parser("approve", help="record a human decision on a gate")
