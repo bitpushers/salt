@@ -13,6 +13,7 @@ components:
       1: The board lists features from all registered projects, grouped by project
       2: A phase cell shows pending, started, blocked, done, or a gate awaiting a human
       3: Each phase column heading names the role that owns it
+      4: Projects and specs are collapsed by default, so a long board opens as a short index
   DETAIL:
     name: Feature detail
     description: One feature in full.

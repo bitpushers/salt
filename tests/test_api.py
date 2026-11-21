@@ -72,6 +72,18 @@ def test_board_columns_name_the_owning_role(app_client):
     assert "verifier" in body
 
 
+def test_board_projects_and_specs_are_collapsed_by_default(app_client):
+    """console.BOARD.4"""
+    # console.BOARD.4
+    client, _, _ = app_client
+    body = client.get("/").text
+    assert '<details class="project">' in body
+    assert '<details class="spec">' in body
+    # Collapsed means the element carries no open attribute and no open="" on the tag.
+    assert '<details class="project" open' not in body
+    assert '<details class="spec" open' not in body
+
+
 def test_detail_lists_acids_with_reference_counts(app_client):
     """console.DETAIL.1"""
     # console.DETAIL.1
