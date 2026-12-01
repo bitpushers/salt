@@ -269,6 +269,17 @@ def test_selector_looks_like_a_control_with_a_floating_dropdown(app_client):
     assert "z-index: 1000" in css
 
 
+def test_selector_sits_atop_the_feature_list(app_client):
+    """console.NAV.9"""
+    # console.NAV.9
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert 'class="pane-head"' in body
+    # The selector appears inside the list pane, after its header starts.
+    assert body.index('class="pane-head"') < body.index('class="project-picker"')
+    assert 'id="project-input"' in body
+
+
 def test_targets_are_at_least_44_pixels(app_client):
     """console.SAFARI.2"""
     # console.SAFARI.2
@@ -331,11 +342,12 @@ def test_header_has_home_project_features_legacy(app_client):
     # console.NAV.1
     client, _, _ = app_client
     body = client.get("/features").text
-    assert '<a class="brand" href="/">' in body
-    assert 'class="project-picker"' in body
-    assert 'id="project-input"' in body
-    assert 'href="/features"' in body
-    assert 'href="/legacy"' in body
+    header = body.split("</header>")[0]
+    assert '<a class="brand" href="/">' in header
+    assert 'href="/features"' in header
+    assert 'href="/legacy"' in header
+    # The selector no longer lives in the header (it moved into the list pane).
+    assert "project-picker" not in header
 
 
 def test_menu_lists_pages_not_specific_to_a_project(app_client):
@@ -402,3 +414,65 @@ def test_features_links_to_detail(app_client):
     client, _, _ = app_client
     body = client.get("/features").text
     assert 'href="/features/demo:demo"' in body
+
+
+def test_features_page_is_a_two_pane_app_shell(app_client):
+    """console.FEATURES.4"""
+    # console.FEATURES.4
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert 'class="page-features"' in body
+    assert 'class="pane pane-left"' in body
+    assert 'class="pane pane-detail"' in body
+    assert 'class="splitter"' in body
+    # Full-window shell: no footer on this page.
+    assert "<footer" not in body
+
+
+def test_detail_pane_is_empty_until_a_feature_is_selected(app_client):
+    """console.FEATURES.5"""
+    # console.FEATURES.5
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert 'id="detail-empty"' in body
+    assert 'id="detail-body" hidden' in body
+    # No detail is preloaded — the ACID table heading is absent.
+    assert "Acceptance criteria" not in body
+
+
+def test_panes_are_resizable_and_list_is_collapsible(app_client):
+    """console.FEATURES.6"""
+    # console.FEATURES.6
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert 'role="separator"' in body
+    assert 'id="collapse-left"' in body
+    from salt.api import HERE
+
+    css = (HERE / "static" / "style.css").read_text()
+    assert "col-resize" in css
+    assert ".split.collapsed" in css
+
+
+def test_list_pane_fits_names_without_wrapping(app_client):
+    """console.FEATURES.7"""
+    # console.FEATURES.7
+    client, _, _ = app_client
+    from salt.api import HERE
+
+    css = (HERE / "static" / "style.css").read_text()
+    assert "max-width: 60%" in css  # the list pane
+    assert "white-space: nowrap" in css
+    assert "text-overflow: ellipsis" in css
+
+
+def test_detail_renders_as_a_fragment_for_the_pane(app_client):
+    """console.FEATURES.8"""
+    # console.FEATURES.8
+    client, _, _ = app_client
+    full = client.get("/features/demo:demo").text
+    fragment = client.get("/features/demo:demo?fragment=1").text
+    assert 'class="bar"' in full  # the standalone page carries the header
+    assert 'class="bar"' not in fragment  # the pane fragment does not
+    assert "Acceptance criteria" in fragment
+    assert "/static/features.js" in client.get("/features").text

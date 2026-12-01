@@ -163,9 +163,11 @@ def create_app(
             for row in store.runs(200)
             if row["feature_id"] == feature["id"]
         ]
+        # console.FEATURES.8 — the pane fetches this detail as a fragment.
+        template = "_detail.html" if request.query_params.get("fragment") else "feature.html"
         return templates.TemplateResponse(
             request,
-            "feature.html",
+            template,
             context(
                 request,
                 "board",

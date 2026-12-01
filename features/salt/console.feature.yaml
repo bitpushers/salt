@@ -52,7 +52,7 @@ components:
     name: Header navigation
     description: The top bar that orients a user and scopes the view to one project.
     requirements:
-      1: The header shows, left to right and left-aligned, a home link, an active-project selector, a Features link, and a Legacy link
+      1: The header shows, left to right and left-aligned, a home link, a Features link, and a Legacy link
       2: The header shows a right-aligned menu button whose dropdown lists the pages that are not specific to a single project
       3: Choosing a project makes it the active project, and the choice persists across pages
       4: Every page that existed before the navigation rework is reachable under Legacy
@@ -60,6 +60,7 @@ components:
       6: The active-project selector is a typeahead — typing filters the projects, and choosing one switches the active project immediately, with no separate confirm control
       7: The most recently used project is the active project when a page loads
       8: The active-project selector presents as a control when idle, with a visible affordance, and its dropdown floats above the page without moving other content
+      9: On the Features page, the active-project selector sits at the top of the feature-list pane, in place of the project-name heading
   FEATURES:
     name: Features view
     description: The active project's features, one row each.
@@ -67,6 +68,11 @@ components:
       1: The Features page lists only the features of the active project
       2: Each feature shows its current phase and its ACID coverage
       3: A feature links to its detail page
+      4: The Features page fills the whole browser window as two panes — the feature list on the left and its detail on the right — each pane full height
+      5: The detail pane is empty until a feature is selected
+      6: The panes are resizable, and the list pane is collapsible
+      7: The list pane is only as wide as its longest feature name, and names do not wrap
+      8: Selecting a feature loads its detail into the right pane without leaving the page
 
 constraints:
   SAFARI:

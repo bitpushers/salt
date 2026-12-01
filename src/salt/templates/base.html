@@ -6,24 +6,12 @@
   <title>{% block title %}Salt{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="page-{{ page }}">
   {# console.NAV.1 — home link, project selector, Features, Legacy, left-aligned.
      console.NAV.2 — a right-aligned menu listing the non-project-specific pages.
      console.NAV.5 — the menu is a native <details> disclosure, no JavaScript. #}
   <header class="bar">
     <a class="brand" href="/">Salt</a>
-
-    {# console.NAV.6 — a typeahead that switches the active project on choice.
-       console.NAV.7 — the most recently used project is active on load.
-       console.NAV.8 — looks like a control when idle; the dropdown floats, no reflow. #}
-    <div class="project-picker" data-projects="{{ project_names | join('|') }}">
-      <input id="project-input" class="project-input" type="text" autocomplete="off"
-             spellcheck="false" role="combobox" aria-expanded="false"
-             aria-controls="project-list" aria-label="Active project"
-             value="{{ active_project }}" placeholder="Project">
-      <span class="project-caret" aria-hidden="true">▾</span>
-      <ul id="project-list" class="project-list" role="listbox" hidden></ul>
-    </div>
 
     <nav class="primary">
       <a href="/features" class="{{ 'on' if page == 'features' else '' }}">Features</a>
@@ -44,12 +32,15 @@
       </div>
     </details>
   </header>
-  <main>
+  <main class="main main--{{ page }}">
     {% block body %}{% endblock %}
   </main>
+  {% if page != 'features' %}
   <footer>
     Salt {{ profile.name }} profile · {{ projects|length }} project(s)
   </footer>
+  {% endif %}
   <script src="/static/projects.js" defer></script>
+  <script src="/static/features.js" defer></script>
 </body>
 </html>

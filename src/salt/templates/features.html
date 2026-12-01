@@ -1,33 +1,58 @@
 {% extends "base.html" %}
 {% block title %}Features — {{ active }} — Salt{% endblock %}
 {% block body %}
-<h1>Features <span class="muted">· {{ active }}</span></h1>
-
 {% if not rows %}
-  <p class="empty">
-    No features for <strong>{{ active }}</strong> yet.
-    Register a repository and scan it: <code>salt ingest /path/to/repo</code>
-  </p>
+  <div class="features-empty">
+    <p class="empty">
+      No features for <strong>{{ active }}</strong> yet.
+      Register a repository and scan it: <code>salt ingest /path/to/repo</code>
+    </p>
+  </div>
 {% else %}
-  <ul class="feature-list">
-    {% for row in rows %}
-      {% set open_cells = row.cells | rejectattr('state', 'equalto', 'done') | list %}
-      {% set current = open_cells[0] if open_cells else None %}
-      <li class="feature-row">
-        <a class="feature-name" href="/features/{{ row.feature.id }}">{{ row.feature.name }}</a>
-        <span class="spec-meta" title="{{ row.coverage.untested }} untested">
-          {%- if row.feature.draft %}draft · {% endif -%}
-          {{ row.coverage.with_tests }}/{{ row.coverage.total }} tested
-        </span>
-        {% if current %}
-          <span class="phase-tag state-{{ current.state }}" title="{{ current.name }} · {{ current.state }}">
-            <span class="phase-name">{{ current.name }} · </span>{{ current.state }}
-          </span>
-        {% else %}
-          <span class="phase-tag state-done">all phases done</span>
-        {% endif %}
-      </li>
-    {% endfor %}
-  </ul>
+{# console.FEATURES.4 — two full-height panes filling the window.
+   console.FEATURES.5 — the detail pane is empty until a feature is selected.
+   console.FEATURES.6 — resizable panes; the list pane is collapsible.
+   console.FEATURES.7 — the list is only as wide as its longest name, no wrapping. #}
+<div class="split" id="split">
+  <aside class="pane pane-left" id="pane-left" aria-label="Features">
+    <div class="pane-head">
+      {# console.NAV.9 — the selector sits atop the list, in place of the name heading.
+         console.NAV.6 / .7 / .8 — typeahead, most-recent active, control that floats. #}
+      <div class="project-picker" data-projects="{{ project_names | join('|') }}">
+        <input id="project-input" class="project-input" type="text" autocomplete="off"
+               spellcheck="false" role="combobox" aria-expanded="false"
+               aria-controls="project-list" aria-label="Active project"
+               value="{{ active_project }}" placeholder="Project">
+        <span class="project-caret" aria-hidden="true">▾</span>
+        <ul id="project-list" class="project-list" role="listbox" hidden></ul>
+      </div>
+      <button class="collapse-btn" id="collapse-left" type="button"
+              title="Collapse list" aria-label="Collapse list">⟨</button>
+    </div>
+    <nav class="feature-nav">
+      {% for row in rows %}
+        {% set open_cells = row.cells | rejectattr('state', 'equalto', 'done') | list %}
+        {% set current = open_cells[0] if open_cells else None %}
+        <a class="feature-link state-{{ current.state if current else 'done' }}"
+           href="/features/{{ row.feature.id }}"
+           data-feature-id="{{ row.feature.id }}"
+           title="{{ row.feature.name }} · {{ row.coverage.with_tests }}/{{ row.coverage.total }} tested{% if current %} · {{ current.name }} {{ current.state }}{% endif %}">{{ row.feature.name }}</a>
+      {% endfor %}
+    </nav>
+  </aside>
+
+  <div class="splitter" id="splitter" role="separator" aria-orientation="vertical"
+       tabindex="0" aria-label="Resize panes"></div>
+
+  <section class="pane pane-detail" id="pane-detail" aria-live="polite">
+    <div class="detail-empty" id="detail-empty">
+      <p>Select a feature to see its detail.</p>
+    </div>
+    <div class="detail-body" id="detail-body" hidden></div>
+  </section>
+</div>
+
+<button class="expand-btn" id="expand-left" type="button"
+        title="Show list" aria-label="Show list" hidden>⟩</button>
 {% endif %}
 {% endblock %}
