@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Features — {{ active }} — Salt{% endblock %}
+{% block body %}
+<h1>Features <span class="muted">· {{ active }}</span></h1>
+
+{% if not rows %}
+  <p class="empty">
+    No features for <strong>{{ active }}</strong> yet.
+    Register a repository and scan it: <code>salt ingest /path/to/repo</code>
+  </p>
+{% else %}
+  <ul class="feature-list">
+    {% for row in rows %}
+      {% set open_cells = row.cells | rejectattr('state', 'equalto', 'done') | list %}
+      {% set current = open_cells[0] if open_cells else None %}
+      <li class="feature-row">
+        <a class="feature-name" href="/features/{{ row.feature.id }}">{{ row.feature.name }}</a>
+        <span class="spec-meta" title="{{ row.coverage.untested }} untested">
+          {%- if row.feature.draft %}draft · {% endif -%}
+          {{ row.coverage.with_tests }}/{{ row.coverage.total }} tested
+        </span>
+        {% if current %}
+          <span class="phase-tag state-{{ current.state }}" title="{{ current.name }} · {{ current.state }}">
+            <span class="phase-name">{{ current.name }} · </span>{{ current.state }}
+          </span>
+        {% else %}
+          <span class="phase-tag state-done">all phases done</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

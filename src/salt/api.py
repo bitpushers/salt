@@ -43,12 +43,23 @@ def create_app(
         except pipeline.ProfileError:
             return profile
 
+    def active_project(request: Request) -> str:
+        """console.NAV.3 — the chosen project persists via a cookie."""
+        projects = store.projects()
+        names = [p["name"] for p in projects]
+        chosen = request.cookies.get("salt_project")
+        if chosen is not None and chosen in names:
+            return chosen
+        return names[0] if names else ""
+
     def context(request: Request, page: str, **extra: Any) -> dict:
         return {
             "request": request,
             "page": page,
             "profile": profile,
             "projects": store.projects(),
+            "project_names": [row["name"] for row in store.projects()],
+            "active_project": active_project(request),
             "dispatch_enabled": coordinator.dispatch_enabled(store),
             "interval": coordinator.interval_seconds(store, profile),
             **extra,
@@ -96,6 +107,36 @@ def create_app(
         return templates.TemplateResponse(
             request, "board.html", context(request, "board", rows=board_rows())
         )
+
+    @app.get("/project")
+    # console.NAV.3
+    def choose_project(project: str = "") -> RedirectResponse:
+        """console.NAV.3 — set the active project and send the user to Features."""
+        response = RedirectResponse(url="/features", status_code=303)
+        if any(row["name"] == project for row in store.projects()):
+            response.set_cookie(
+                "salt_project", project, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax"
+            )
+        return response
+
+    @app.get("/features", response_class=HTMLResponse)
+    # console.NAV.1
+    # console.FEATURES.1
+    # console.FEATURES.2
+    # console.FEATURES.3
+    def features_page(request: Request) -> HTMLResponse:
+        """console.FEATURES.1 / .2 / .3"""
+        active = active_project(request)
+        rows = [row for row in board_rows() if row["feature"]["project"] == active]
+        return templates.TemplateResponse(
+            request, "features.html", context(request, "features", rows=rows, active=active)
+        )
+
+    @app.get("/legacy", response_class=HTMLResponse)
+    # console.NAV.4
+    def legacy(request: Request) -> HTMLResponse:
+        """console.NAV.4 — the pages that predate the navigation rework."""
+        return templates.TemplateResponse(request, "legacy.html", context(request, "legacy"))
 
     @app.get("/features/{feature_id:path}", response_class=HTMLResponse)
     # console.DETAIL.1

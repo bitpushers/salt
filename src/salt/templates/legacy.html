@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Legacy — Salt{% endblock %}
+{% block body %}
+<h1>Legacy</h1>
+<p class="muted">The pages that predate the navigation rework. They still work; they are just not the primary path anymore.</p>
+
+<ul class="legacy-list">
+  <li>
+    <a href="/">Board</a>
+    <span class="muted">Every feature across every project, by phase.</span>
+  </li>
+  <li>
+    <a href="/queue">Queue</a>
+    <span class="muted">Eligible units, live leases, and stranded work.</span>
+  </li>
+  <li>
+    <a href="/roster">Roster</a>
+    <span class="muted">Roles, the phases each owns, and the runner command.</span>
+  </li>
+  <li>
+    <a href="/coordinator">Coordinator</a>
+    <span class="muted">Cadence and dispatch controls; trigger one tick.</span>
+  </li>
+  <li>
+    <a href="/activity">Activity</a>
+    <span class="muted">The append-only event history.</span>
+  </li>
+</ul>
+{% endblock %}

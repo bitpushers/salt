@@ -48,12 +48,34 @@ components:
     requirements:
       1: The activity page lists events newest first
       2: An event names its kind and subject
+  NAV:
+    name: Header navigation
+    description: The top bar that orients a user and scopes the view to one project.
+    requirements:
+      1: The header shows, left to right and left-aligned, a home link, an active-project selector, a Features link, and a Legacy link
+      2: The header shows a right-aligned menu button whose dropdown lists the pages that are not specific to a single project
+      3: Choosing a project makes it the active project, and the choice persists across pages
+      4: Every page that existed before the navigation rework is reachable under Legacy
+      5: The menu is a native HTML disclosure that needs no JavaScript
+      6: The active-project selector is a typeahead — typing filters the projects, and choosing one switches the active project immediately, with no separate confirm control
+      7: The most recently used project is the active project when a page loads
+      8: The active-project selector presents as a control when idle, with a visible affordance, and its dropdown floats above the page without moving other content
+  FEATURES:
+    name: Features view
+    description: The active project's features, one row each.
+    requirements:
+      1: The Features page lists only the features of the active project
+      2: Each feature shows its current phase and its ACID coverage
+      3: A feature links to its detail page
 
 constraints:
   SAFARI:
     name: Safari and iPad
     description: The console is used from an iPad.
     requirements:
-      1: Every page renders without JavaScript
+      1:
+        requirement: Every page renders without JavaScript
+        deprecated: true
+        replaced_by: ["console.NAV.6"]
       2: Interactive targets are at least 44 pixels in one dimension
       3: Tables collapse to stacked cards below 900 pixels wide

@@ -235,13 +235,38 @@ def test_an_event_names_its_kind_and_subject(app_client):
     assert "custom-kind" in body and "custom-subject" in body
 
 
-def test_pages_render_without_javascript(app_client):
-    """console.SAFARI.1"""
-    # console.SAFARI.1
+def test_project_selector_is_a_typeahead(app_client):
+    """console.NAV.6"""
+    # console.NAV.6
     client, _, _ = app_client
-    for path in ("/", "/queue", "/roster", "/coordinator", "/activity", "/features/demo:demo"):
-        body = client.get(path).text
-        assert "<script" not in body.lower()
+    body = client.get("/features").text
+    assert 'role="combobox"' in body
+    assert 'id="project-list"' in body
+    assert '<script src="/static/projects.js"' in body
+    # No separate confirm control.
+    assert "picker-go" not in body
+
+
+def test_most_recently_used_project_is_active_on_load(app_client):
+    """console.NAV.7"""
+    # console.NAV.7
+    client, _, _ = app_client
+    client.get("/project?project=second", follow_redirects=False)
+    body = client.get("/features").text
+    assert 'value="second"' in body
+
+
+def test_selector_looks_like_a_control_with_a_floating_dropdown(app_client):
+    """console.NAV.8"""
+    # console.NAV.8
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert 'class="project-caret"' in body
+    from salt.api import HERE
+
+    css = (HERE / "static" / "style.css").read_text()
+    assert ".project-picker" in css and "height: 44px" in css
+    assert "z-index: 1000" in css
 
 
 def test_targets_are_at_least_44_pixels(app_client):
@@ -299,3 +324,81 @@ def test_web_approval_records_the_web_channel(app_client):
         follow_redirects=False,
     )
     assert store.approvals("demo:demo")[0]["channel"] == "web"
+
+
+def test_header_has_home_project_features_legacy(app_client):
+    """console.NAV.1"""
+    # console.NAV.1
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert '<a class="brand" href="/">' in body
+    assert 'class="project-picker"' in body
+    assert 'id="project-input"' in body
+    assert 'href="/features"' in body
+    assert 'href="/legacy"' in body
+
+
+def test_menu_lists_pages_not_specific_to_a_project(app_client):
+    """console.NAV.2"""
+    # console.NAV.2
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert '<details class="menu">' in body
+    for href in ('"/queue"', '"/roster"', '"/coordinator"', '"/activity"', '"/"'):
+        assert href in body
+
+
+def test_choosing_a_project_scopes_features_and_persists(app_client):
+    """console.NAV.3"""
+    # console.NAV.3
+    client, _, _ = app_client
+    response = client.get("/project?project=second", follow_redirects=False)
+    assert response.status_code == 303
+    body = client.get("/features").text
+    assert "/features/second:other" in body
+    assert "/features/demo:demo" not in body
+
+
+def test_legacy_lists_every_pre_nav_page(app_client):
+    """console.NAV.4"""
+    # console.NAV.4
+    client, _, _ = app_client
+    body = client.get("/legacy").text
+    for href in ('href="/"', 'href="/queue"', 'href="/roster"', 'href="/coordinator"', 'href="/activity"'):
+        assert href in body
+
+
+def test_menu_is_a_native_disclosure(app_client):
+    """console.NAV.5"""
+    # console.NAV.5
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert '<details class="menu">' in body
+    assert "<summary" in body
+
+
+def test_features_lists_only_the_active_project(app_client):
+    """console.FEATURES.1"""
+    # console.FEATURES.1
+    client, _, _ = app_client
+    body = client.get("/features").text  # default active project is the first one
+    assert "/features/demo:demo" in body
+    assert "/features/second:other" not in body
+
+
+def test_features_shows_phase_and_coverage(app_client):
+    """console.FEATURES.2"""
+    # console.FEATURES.2
+    client, store, profile = app_client
+    _advance(store, profile)
+    body = client.get("/features").text
+    assert "tested" in body
+    assert "state-" in body
+
+
+def test_features_links_to_detail(app_client):
+    """console.FEATURES.3"""
+    # console.FEATURES.3
+    client, _, _ = app_client
+    body = client.get("/features").text
+    assert 'href="/features/demo:demo"' in body

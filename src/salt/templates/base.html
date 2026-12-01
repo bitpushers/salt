@@ -7,18 +7,42 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  {# console.NAV.1 — home link, project selector, Features, Legacy, left-aligned.
+     console.NAV.2 — a right-aligned menu listing the non-project-specific pages.
+     console.NAV.5 — the menu is a native <details> disclosure, no JavaScript. #}
   <header class="bar">
     <a class="brand" href="/">Salt</a>
-    <nav>
-      <a href="/" class="{{ 'on' if page == 'board' else '' }}">Board</a>
-      <a href="/queue" class="{{ 'on' if page == 'queue' else '' }}">Queue</a>
-      <a href="/roster" class="{{ 'on' if page == 'roster' else '' }}">Roster</a>
-      <a href="/coordinator" class="{{ 'on' if page == 'coordinator' else '' }}">Coordinator</a>
-      <a href="/activity" class="{{ 'on' if page == 'activity' else '' }}">Activity</a>
+
+    {# console.NAV.6 — a typeahead that switches the active project on choice.
+       console.NAV.7 — the most recently used project is active on load.
+       console.NAV.8 — looks like a control when idle; the dropdown floats, no reflow. #}
+    <div class="project-picker" data-projects="{{ project_names | join('|') }}">
+      <input id="project-input" class="project-input" type="text" autocomplete="off"
+             spellcheck="false" role="combobox" aria-expanded="false"
+             aria-controls="project-list" aria-label="Active project"
+             value="{{ active_project }}" placeholder="Project">
+      <span class="project-caret" aria-hidden="true">▾</span>
+      <ul id="project-list" class="project-list" role="listbox" hidden></ul>
+    </div>
+
+    <nav class="primary">
+      <a href="/features" class="{{ 'on' if page == 'features' else '' }}">Features</a>
+      <a href="/legacy" class="{{ 'on' if page == 'legacy' else '' }}">Legacy</a>
     </nav>
-    <span class="pill {{ 'good' if dispatch_enabled else 'muted' }}">
-      {{ 'dispatching' if dispatch_enabled else 'dispatch off' }} · {{ interval }}s
-    </span>
+
+    <span class="spacer"></span>
+
+    <details class="menu">
+      <summary aria-label="More pages" title="More pages">☰</summary>
+      <div class="menu-panel">
+        <span class="menu-head">Legacy</span>
+        <a href="/" class="{{ 'on' if page == 'board' else '' }}">Board</a>
+        <a href="/queue" class="{{ 'on' if page == 'queue' else '' }}">Queue</a>
+        <a href="/roster" class="{{ 'on' if page == 'roster' else '' }}">Roster</a>
+        <a href="/coordinator" class="{{ 'on' if page == 'coordinator' else '' }}">Coordinator</a>
+        <a href="/activity" class="{{ 'on' if page == 'activity' else '' }}">Activity</a>
+      </div>
+    </details>
   </header>
   <main>
     {% block body %}{% endblock %}
@@ -26,5 +50,6 @@
   <footer>
     Salt {{ profile.name }} profile · {{ projects|length }} project(s)
   </footer>
+  <script src="/static/projects.js" defer></script>
 </body>
 </html>
