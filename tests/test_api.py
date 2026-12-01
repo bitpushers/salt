@@ -30,6 +30,7 @@ def app_client(wired, tmp_path, profile):
     ingest_repository(store, profile, "second", second)
 
     config = Config(data_dir=tmp_path / "data")
+    config.path = tmp_path / "config.toml"
     daemon = Daemon(config, store, profile)
     app = create_app(config, store, profile, daemon)
     return TestClient(app), store, profile
@@ -512,8 +513,11 @@ def test_menu_lists_pages_not_specific_to_a_project(app_client):
     client, _, _ = app_client
     body = client.get("/features").text
     assert '<details class="menu">' in body
-    for href in ('"/queue"', '"/roster"', '"/coordinator"', '"/activity"', '"/"'):
-        assert href in body
+    assert 'href="/projects"' in body
+    # console.NAV.10 — legacy pages live under the Legacy link, not the menu
+    for href in ('"/queue"', '"/roster"', '"/coordinator"', '"/activity"'):
+        assert href not in body
+    assert 'href="/legacy"' in body
 
 
 def test_choosing_a_project_scopes_features_and_persists(app_client):
@@ -632,3 +636,77 @@ def test_detail_renders_as_a_fragment_for_the_pane(app_client):
     assert 'class="bar"' not in fragment  # the pane fragment does not
     assert "Acceptance criteria" in fragment
     assert "/static/features.js" in client.get("/features").text
+
+
+def test_projects_page_lists_registered_projects(app_client):
+    """console.PROJECTS.1"""
+    # console.PROJECTS.1
+    client, _, _ = app_client
+    body = client.get("/projects").text
+    assert "demo" in body and "second" in body
+    assert 'class="add-project"' in body
+
+
+def test_add_project_ingests_it(app_client, tmp_path):
+    """console.PROJECTS.2"""
+    # console.PROJECTS.2
+    client, store, _ = app_client
+    repo = tmp_path / "added-repo"
+    (repo / "features").mkdir(parents=True)
+    (repo / "features" / "other.feature.yaml").write_text(SECOND_SPEC.strip() + "\n")
+    resp = client.post(
+        "/projects",
+        data={"path": str(repo), "name": "added", "profile": "standard"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert store.project("added") is not None
+    assert [row["id"] for row in store.features("added")] == ["added:other"]
+
+
+def test_add_project_rejects_a_missing_directory(app_client):
+    """console.PROJECTS.2"""
+    # console.PROJECTS.2
+    client, store, _ = app_client
+    resp = client.post(
+        "/projects",
+        data={"path": "/no/such/repo", "name": "nope", "profile": "standard"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    assert "error=" in resp.headers["location"]
+    assert store.project("nope") is None
+
+
+def test_remove_project_deletes_only_salt_state(app_client):
+    """console.PROJECTS.3"""
+    # console.PROJECTS.3
+    client, store, _ = app_client
+    assert store.project("demo") is not None
+    resp = client.post("/projects/delete", data={"name": "demo"}, follow_redirects=False)
+    assert resp.status_code == 303
+    assert store.project("demo") is None
+    assert store.features("demo") == []
+    assert store.project("second") is not None
+
+
+def test_projects_page_is_linked_from_the_menu(app_client):
+    """console.PROJECTS.5"""
+    # console.PROJECTS.5
+    client, _, _ = app_client
+    body = client.get("/projects").text
+    assert 'href="/projects"' in body
+
+
+def test_config_remove_project():
+    """console.PROJECTS.4"""
+    # console.PROJECTS.4
+    from salt.config import Config, Project
+
+    config = Config()
+    config.add_project(Project(name="a", repo_path="/x"))
+    config.add_project(Project(name="b", repo_path="/y"))
+    removed = config.remove_project("a")
+    assert removed is not None and removed.name == "a"
+    assert [project.name for project in config.projects] == ["b"]
+    assert config.remove_project("missing") is None

@@ -23,12 +23,8 @@
     <details class="menu">
       <summary aria-label="More pages" title="More pages">☰</summary>
       <div class="menu-panel">
-        <span class="menu-head">Legacy</span>
-        <a href="/" class="{{ 'on' if page == 'board' else '' }}">Board</a>
-        <a href="/queue" class="{{ 'on' if page == 'queue' else '' }}">Queue</a>
-        <a href="/roster" class="{{ 'on' if page == 'roster' else '' }}">Roster</a>
-        <a href="/coordinator" class="{{ 'on' if page == 'coordinator' else '' }}">Coordinator</a>
-        <a href="/activity" class="{{ 'on' if page == 'activity' else '' }}">Activity</a>
+        <span class="menu-head">Manage</span>
+        <a href="/projects" class="{{ 'on' if page == 'projects' else '' }}">Projects</a>
       </div>
     </details>
   </header>
@@ -37,7 +33,7 @@
   </main>
   {% if page != 'features' %}
   <footer>
-    Salt {{ profile.name }} profile · {{ projects|length }} project(s)
+    Salt {{ profile.name }} profile · {{ project_count|default(projects|length) }} project(s)
   </footer>
   {% endif %}
   <script src="/static/projects.js" defer></script>

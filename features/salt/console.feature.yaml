@@ -72,6 +72,7 @@ components:
       7: The most recently used project is the active project when a page loads
       8: The active-project selector presents as a control when idle, with a visible affordance, and its dropdown floats above the page without moving other content
       9: On the Features page, the active-project selector sits at the top of the feature-list pane, in place of the project-name heading
+      10: The header menu lists only management pages; the legacy pages are reached through the Legacy link, not duplicated in the menu
   FEATURES:
     name: Features view
     description: The active project's features, one row each.
@@ -84,6 +85,15 @@ components:
       6: The panes are resizable, and the list pane is collapsible
       7: The list pane is only as wide as its longest feature name, and names do not wrap
       8: Selecting a feature loads its detail into the right pane without leaving the page
+  PROJECTS:
+    name: Projects
+    description: Managing the repositories Salt tracks.
+    requirements:
+      1: The Projects page lists every registered project with its repository path, profile, and feature count
+      2: A project can be added from the page by giving a repository path and an optional name; the repository is ingested immediately
+      3: A project can be removed from the page; removal deletes its features, phases, receipts, approvals, claims and runs from Salt but never touches files on disk
+      4: Adding or removing a project updates the Salt configuration file as well as the database
+      5: The Projects page is reachable from the header menu
 
 constraints:
   SAFARI:

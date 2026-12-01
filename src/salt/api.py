@@ -9,9 +9,11 @@ console.ACTIVITY.* — the event feed.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import yaml
 from fastapi import FastAPI, Form, HTTPException, Request
@@ -19,6 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from . import config as config_mod
 from . import coordinator, pipeline
 from . import ingest as ingest_mod
 from .config import Config
@@ -121,6 +124,110 @@ def create_app(
                 "salt_project", project, max_age=60 * 60 * 24 * 365, httponly=True, samesite="lax"
             )
         return response
+
+    @app.get("/projects", response_class=HTMLResponse)
+    # console.PROJECTS.1
+    def projects_page(request: Request, notice: str = "", error: str = "") -> HTMLResponse:
+        """console.PROJECTS.1 — every registered project, with its repository and size.
+
+        Lists the union of projects in the database and in the config file, so a project
+        that was registered but never ingested is still visible and removable.
+        """
+        rows = []
+        seen = set()
+        for row in store.projects():
+            seen.add(row["name"])
+            rows.append(
+                {
+                    "name": row["name"],
+                    "repo_path": row["repo_path"],
+                    "profile": row["profile"],
+                    "features": len(store.features(row["name"])),
+                    "ingested": True,
+                }
+            )
+        for project in config.projects:
+            if project.name in seen:
+                continue
+            rows.append(
+                {
+                    "name": project.name,
+                    "repo_path": project.repo_path,
+                    "profile": project.profile,
+                    "features": 0,
+                    "ingested": False,
+                }
+            )
+        rows.sort(key=lambda item: item["name"])
+        return templates.TemplateResponse(
+            request,
+            "projects.html",
+            context(
+                request,
+                "projects",
+                rows=rows,
+                notice=notice,
+                error=error,
+                project_count=len(rows),
+            ),
+        )
+
+    @app.post("/projects")
+    # console.PROJECTS.2
+    def add_project(
+        path: str = Form(...),
+        name: str = Form(""),
+        profile_name: str = Form("standard", alias="profile"),
+    ) -> RedirectResponse:
+        """console.PROJECTS.2 — add a project by path, then ingest it."""
+        repo = Path(path).expanduser()
+        if not repo.is_dir():
+            return RedirectResponse(
+                url="/projects?error=" + quote(f"not a directory: {repo}"), status_code=303
+            )
+        resolved = repo.resolve()
+        project_name = name.strip() or resolved.name
+        if store.project(project_name) is not None:
+            return RedirectResponse(
+                url="/projects?error="
+                + quote(f"a project named {project_name!r} already exists"),
+                status_code=303,
+            )
+        try:
+            profile_def = pipeline.load_profile(profile_name)
+        except pipeline.ProfileError:
+            return RedirectResponse(
+                url="/projects?error=" + quote(f"unknown profile {profile_name!r}"),
+                status_code=303,
+            )
+        ingest_mod.ingest_repository(store, profile_def, project_name, str(resolved))
+        config.add_project(
+            config_mod.Project(name=project_name, repo_path=str(resolved), profile=profile_name)
+        )
+        with contextlib.suppress(OSError):
+            config_mod.save(config)
+        return RedirectResponse(
+            url="/projects?notice=" + quote(f"added {project_name}"), status_code=303
+        )
+
+    @app.post("/projects/delete")
+    # console.PROJECTS.3
+    def remove_project(name: str = Form(...)) -> RedirectResponse:
+        """console.PROJECTS.3 — remove a project's Salt state; never its files."""
+        in_db = store.project(name) is not None
+        in_config = config.project(name) is not None
+        if not in_db and not in_config:
+            return RedirectResponse(
+                url="/projects?error=" + quote(f"no project named {name!r}"), status_code=303
+            )
+        removed = store.delete_project(name) if in_db else 0
+        config.remove_project(name)
+        with contextlib.suppress(OSError):
+            config_mod.save(config)
+        detail = f"{removed} feature(s)" if in_db else "not ingested"
+        return RedirectResponse(
+            url="/projects?notice=" + quote(f"removed {name} ({detail})"), status_code=303
+        )
 
     @app.get("/features", response_class=HTMLResponse)
     # console.NAV.1

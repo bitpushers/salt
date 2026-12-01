@@ -304,6 +304,31 @@ class Store:
                 )
             return gone
 
+    def delete_project(self, name: str) -> int:
+        """Remove a project and every row Salt keeps for it.
+
+        Files on disk are never touched; this clears only Salt's own state.
+        Returns the number of features removed.
+        """
+        with self.connect() as conn:
+            feature_ids = [
+                row["id"]
+                for row in conn.execute(
+                    "SELECT id FROM feature WHERE project = ?", (name,)
+                ).fetchall()
+            ]
+            for feature_id in feature_ids:
+                conn.execute(
+                    "DELETE FROM ref WHERE acid_id IN "
+                    "(SELECT id FROM acid WHERE feature_id = ?)",
+                    (feature_id,),
+                )
+                for table in ("acid", "phase", "receipt", "claim", "run", "approval"):
+                    conn.execute(f"DELETE FROM {table} WHERE feature_id = ?", (feature_id,))
+                conn.execute("DELETE FROM feature WHERE id = ?", (feature_id,))
+            conn.execute("DELETE FROM project WHERE name = ?", (name,))
+            return len(feature_ids)
+
     # -- acids and refs ---------------------------------------------------
     def upsert_acid(self, acid_id: str, feature_id: str, grp: str, num: str, text: str) -> None:
         with self.connect() as conn:

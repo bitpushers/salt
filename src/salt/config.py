@@ -54,6 +54,8 @@ class Config:
     host: str = "127.0.0.1"
     profile: str = DEFAULT_PROFILE
     projects: list[Project] = field(default_factory=list)
+    # The file this config was loaded from; None for a directly-constructed Config.
+    path: Path | None = None
 
     @property
     def db_path(self) -> Path:
@@ -78,12 +80,20 @@ class Config:
         self.projects.append(project)
         return project
 
+    def remove_project(self, name: str) -> Project | None:
+        for index, project in enumerate(self.projects):
+            if project.name == name:
+                return self.projects.pop(index)
+        return None
+
 
 def load(path: Path | None = None) -> Config:
     """Load configuration, falling back to defaults when no file exists."""
     path = path or config_path()
     if not path.exists():
-        return Config()
+        config = Config()
+        config.path = path
+        return config
     try:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, OSError) as exc:
@@ -107,12 +117,13 @@ def load(path: Path | None = None) -> Config:
             )
         except KeyError as exc:
             raise ConfigError(f"{path}: project entry missing {exc}") from exc
+    config.path = path
     return config
 
 
 def save(config: Config, path: Path | None = None) -> Path:
     """Write the configuration back as TOML that we can read again."""
-    path = path or config_path()
+    path = path or config.path or config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "# Salt configuration. Every value here has a working default.",

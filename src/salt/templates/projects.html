@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Projects · Salt{% endblock %}
+{% block body %}
+<h1>Projects</h1>
+<p class="muted">Salt tracks features for each repository below. Adding scans its
+  <span class="mono">features/</span> directory; removing deletes Salt's state only and never
+  touches the files on disk.</p>
+
+{% if notice %}<p class="pill good">{{ notice }}</p>{% endif %}
+{% if error %}<p class="pill bad">{{ error }}</p>{% endif %}
+
+<table class="projects">
+  <thead>
+    <tr><th>Name</th><th>Repository</th><th>Profile</th><th>Features</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td data-label="Name"><strong>{{ row.name }}</strong></td>
+      <td data-label="Repository" class="mono wrap">{{ row.repo_path }}</td>
+      <td data-label="Profile">{{ row.profile }}</td>
+      <td data-label="Features">
+        {% if row.ingested %}{{ row.features }}{% else %}<span class="pill muted">not ingested</span>{% endif %}
+      </td>
+      <td data-label="">
+        <form method="post" action="/projects/delete"
+              onsubmit="return confirm('Remove this project from Salt? The repository on disk is not touched.');">
+          <input type="hidden" name="name" value="{{ row.name }}">
+          <button type="submit" class="btn danger">Remove</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="empty">No projects registered yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Add a project</h2>
+<form method="post" action="/projects" class="add-project">
+  <label>Repository path
+    <input type="text" name="path" required placeholder="/Users/you/src/my-project">
+  </label>
+  <label>Name
+    <input type="text" name="name" placeholder="defaults to the directory name">
+  </label>
+  <label>Profile
+    <input type="text" name="profile" value="standard">
+  </label>
+  <button type="submit" class="btn">Add project</button>
+</form>
+{% endblock %}
