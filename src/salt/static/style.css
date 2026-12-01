@@ -602,6 +602,8 @@ body.page-features .main--features {
   padding: 16px 24px 64px;
   overflow-y: auto;
 }
+/* No top padding so the pinned timeline sits flush at the top of the scroll area. */
+body.page-features .pane-detail { padding-top: 0; }
 
 .splitter {
   flex: 0 0 7px;
@@ -734,10 +736,18 @@ body.resizing .splitter::before { background: var(--accent); }
 }
 
 /* console.DETAIL.4 — the phase indicator: bubbles on a rope, labelled beneath. */
+/* console.DETAIL.10 — the timeline stays pinned while the pane scrolls beneath it. */
 .phase-track-wrap {
   overflow-x: auto;
-  margin: 4px 0 18px;
-  padding-bottom: 4px;
+  margin: 0 0 18px;
+  padding: 6px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+body.page-features .phase-track-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 .phase-track {
   display: flex;
@@ -751,15 +761,35 @@ body.resizing .splitter::before { background: var(--accent); }
   flex: 1 1 0;
   min-width: 64px;
   display: flex;
+}
+/* console.DETAIL.11 — each bubble is a button that jumps to its phase. */
+.phase-jump {
+  display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
+.phase-jump:hover .phase-label { color: var(--ink); }
+.phase-jump:hover .phase-bubble { box-shadow: 0 0 0 3px rgba(216, 166, 87, 0.35); }
+.phase-jump:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.phase-step.active .phase-bubble { box-shadow: 0 0 0 3px rgba(216, 166, 87, 0.6); }
+.phase-step.active .phase-label { color: var(--ink); font-weight: 600; }
 /* the rope: from the previous bubble's centre to this one's */
 .phase-step:not(:first-child)::before {
   content: "";
   position: absolute;
-  top: 15px;
+  top: 19px;
   left: -50%;
   right: 50%;
   height: 2px;
@@ -794,3 +824,205 @@ body.resizing .splitter::before { background: var(--accent); }
 .phase-step.state-gate .phase-bubble { background: var(--accent); color: #241a08; }
 .phase-step.state-done .phase-label,
 .phase-step.state-started .phase-label { color: var(--ink); }
+
+/* console.DETAIL.5 — one section per phase. */
+.phase-sections { display: flex; flex-direction: column; gap: 14px; margin: 12px 0 8px; }
+.phase-section {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  padding: 0;
+}
+/* The Validate menu is absolutely positioned; it must escape the card, so the card
+   does not clip its overflow (console.DETAIL.14). */
+/* console.DETAIL.9 — the head is a <summary>; the whole card is a disclosure. */
+.phase-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.phase-section-head::-webkit-details-marker { display: none; }
+.phase-section-head::after {
+  content: "\25B8";
+  margin-left: 8px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.phase-section[open] .phase-section-head::after { transform: rotate(90deg); }
+.phase-section-head:hover .phase-section-title { color: var(--accent); }
+.phase-section-title { margin: 0; font-size: 15px; font-weight: 600; }
+.phase-body { padding: 0 16px 14px; }
+.phase-section-state {
+  margin-left: auto;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.phase-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  background: #4a4f5e;
+  color: #cfd4e0;
+}
+.phase-dot.state-started { background: var(--warn); color: #241a08; }
+.phase-dot.state-blocked { background: var(--bad); color: #ffffff; }
+.phase-dot.state-done { background: var(--good); color: #0f2410; }
+.phase-dot.state-gate { background: var(--accent); color: #241a08; }
+
+/* console.DETAIL.6 — the inline spec editor: a transparent textarea layered over a
+   highlighted <pre>, so the text is coloured (console.DETAIL.8) while remaining editable. */
+.spec-editor-wrap { margin-top: 10px; }
+.code-editor {
+  position: relative;
+  height: 360px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.code-editor:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(216, 166, 87, 0.35);
+}
+.spec-highlight,
+.spec-editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.spec-highlight {
+  color: var(--ink);
+  overflow: hidden;
+  pointer-events: none;
+}
+.spec-editor {
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink);
+  outline: none;
+}
+.spec-editor::selection { background: rgba(216, 166, 87, 0.3); }
+.spec-editor-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+
+/* console.DETAIL.8 — spec tokens; the three parts of an ACID stand out. */
+.tok-key { color: #9aa2b5; }
+.tok-acid-feature { color: #d8a657; font-weight: 600; }
+.tok-acid-group { color: #6fbf73; font-weight: 600; }
+.tok-acid-num { color: #7aa2f7; }
+.tok-acid { color: #7aa2f7; }
+.tok-string { color: #c3e88d; }
+.tok-bool { color: #e0b341; }
+.tok-comment { color: #6b7280; font-style: italic; }
+/* console.DETAIL.12 — right-aligned Save and split Validate actions. */
+.spec-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.spec-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.spec-btn:hover { background: var(--accent); color: #241a08; }
+.spec-split { position: relative; display: flex; }
+.spec-split .spec-validate {
+  border-radius: 8px 0 0 8px;
+  background: var(--accent);
+  color: #241a08;
+}
+.spec-split .spec-validate:hover { filter: brightness(1.08); }
+.spec-split .spec-caret {
+  border-radius: 0 8px 8px 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.25);
+  padding: 0 10px;
+  background: var(--accent);
+  color: #241a08;
+}
+.spec-split .spec-caret:hover { filter: brightness(1.08); }
+.spec-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 240px;
+  padding: 4px;
+  z-index: 30;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+.spec-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.spec-menu-item:hover { background: var(--panel); }
+.spec-status { font-size: 12px; }
+
+/* console.DETAIL.5 — gate sections carry their own controls. */
+.gate-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.gate-actions input[type="text"] {
+  min-height: 44px;
+  padding: 8px 12px;
+  flex: 1 1 12rem;
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.gate-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  cursor: pointer;
+  font: inherit;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--accent);
+}
+.gate-btn:hover { background: var(--accent); color: #241a08; }
+.gate-btn.plain { border-color: var(--line); color: var(--muted); }
+.gate-btn.plain:hover { background: var(--bad); color: #ffffff; border-color: var(--bad); }
+.gate-status { font-size: 12px; }
+
+/* console.DETAIL.7 — the rule between the new sections and the legacy ones. */
+.legacy-divider {
+  margin: 28px 0 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}

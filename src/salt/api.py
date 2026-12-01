@@ -9,9 +9,11 @@ console.ACTIVITY.* — the event feed.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
+import yaml
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,6 +23,7 @@ from . import coordinator, pipeline
 from . import ingest as ingest_mod
 from .config import Config
 from .daemon import Daemon
+from .receipts import git_sha
 from .store import Store
 
 HERE = Path(__file__).parent
@@ -325,6 +328,147 @@ def create_app(
     @app.get("/health")
     def health() -> dict:
         return {"ok": True, "projects": len(store.projects())}
+
+    # -- spec source (the inline editor) ----------------------------------
+    def _spec_path(feature: Any) -> Path:
+        project = store.project(feature["project"])
+        if project is None:
+            raise HTTPException(status_code=404, detail="no such project")
+        repo = Path(project["repo_path"]).resolve()
+        path = (repo / feature["file_path"]).resolve()
+        if path != repo and repo not in path.parents:
+            raise HTTPException(status_code=400, detail="spec path escapes the repository")
+        return path
+
+    def _phase_states(feature_id: str) -> dict[str, str]:
+        return {name: row["state"] for name, row in store.phase_states(feature_id).items()}
+
+    @app.get("/api/spec/{feature_id:path}")
+    # console.DETAIL.6
+    def api_get_spec(feature_id: str) -> dict:
+        feature = store.find_feature(feature_id)
+        if feature is None:
+            raise HTTPException(status_code=404, detail="no such feature")
+        path = _spec_path(feature)
+        return {"feature": feature["id"], "path": str(path), "content": path.read_text()}
+
+    @app.post("/api/spec/{feature_id:path}")
+    # console.DETAIL.12 / console.DETAIL.13
+    def api_save_spec(feature_id: str, payload: dict) -> dict:
+        """Save / validate / validate-and-approve a feature's spec.
+
+        console.DETAIL.13 — save marks `specify` started (only if the text changed);
+        a successful validation marks it done (backed by a real receipt); approving as
+        well also marks the `spec_review` gate done.
+        """
+        feature = store.find_feature(feature_id)
+        if feature is None:
+            raise HTTPException(status_code=404, detail="no such feature")
+        action = str(payload.get("action", "save"))
+        if action not in {"save", "validate", "approve"}:
+            raise HTTPException(status_code=400, detail=f"unknown action {action!r}")
+        content = str(payload.get("content", ""))
+        try:
+            data = yaml.safe_load(content)
+        except yaml.YAMLError as exc:
+            raise HTTPException(status_code=422, detail=f"invalid YAML: {exc}") from exc
+        if not isinstance(data, dict) or "feature" not in data:
+            raise HTTPException(
+                status_code=422, detail="spec must be a mapping with a 'feature' key"
+            )
+
+        path = _spec_path(feature)
+        before = path.read_text() if path.exists() else ""
+        changed = content != before
+        path.write_text(content)
+
+        project = store.project(feature["project"])
+        if project is None:
+            raise HTTPException(status_code=404, detail="no such project")
+        profile = profile_for(feature["project"])
+        repo = str(project["repo_path"])
+
+        # Path 1: save only — persist the draft, mark the spec in progress.
+        if action == "save":
+            if changed:
+                try:
+                    pipeline.set_phase(
+                        store,
+                        profile,
+                        feature["id"],
+                        "specify",
+                        "started",
+                        actor="web",
+                        role="author",
+                        channel="web",
+                    )
+                except pipeline.TransitionError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+            return {
+                "action": action,
+                "changed": changed,
+                "phases": _phase_states(feature["id"]),
+            }
+
+        # Paths 2 and 3: validate (and optionally approve). The validator is the
+        # same ingest the CLI runs; a passing run is recorded as a receipt.
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        sha = git_sha(repo)
+        try:
+            summary = ingest_mod.ingest_repository(store, profile, feature["project"], repo)
+        except Exception as exc:
+            store.add_receipt(
+                feature["id"],
+                "specify",
+                "salt ingest .",
+                repo,
+                1,
+                sha,
+                digest,
+                str(exc)[:2000],
+                "web",
+                "author",
+            )
+            raise HTTPException(status_code=422, detail=f"validation failed: {exc}") from exc
+
+        tail = (
+            f"{summary['features']} feature(s), {summary['acids']} ACID(s), "
+            f"{summary['refs']} reference(s)"
+        )
+        store.add_receipt(
+            feature["id"], "specify", "salt ingest .", repo, 0, sha, digest, tail, "web", "author"
+        )
+        try:
+            pipeline.set_phase(
+                store,
+                profile,
+                feature["id"],
+                "specify",
+                "done",
+                actor="web",
+                role="author",
+                channel="web",
+            )
+            if action == "approve":
+                pipeline.approve(
+                    store,
+                    profile,
+                    feature["id"],
+                    "spec_review",
+                    "approved",
+                    note="",
+                    actor="web",
+                    channel="web",
+                )
+        except pipeline.TransitionError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        return {
+            "action": action,
+            "changed": changed,
+            "receipt": tail,
+            "phases": _phase_states(feature["id"]),
+        }
 
     @app.get("/api/projects")
     def api_projects() -> dict:

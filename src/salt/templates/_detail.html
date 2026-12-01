@@ -1,17 +1,18 @@
-{# console.DETAIL.4 — "bubbles on a rope": one bubble per phase, in order, joined by
-   a line; each labelled, with status shown by the bubble's colour and icon. #}
+{# console.DETAIL.10 — the timeline is pinned; console.DETAIL.11 — each phase is a jump target. #}
 <div class="phase-track-wrap">
   <ol class="phase-track" aria-label="Phase progress">
     {% for phase in phases %}
-    <li class="phase-step state-{{ phase.state }}" title="{{ phase.name }} · {{ phase.state }}">
-      <span class="phase-bubble"><span class="phase-icon" aria-hidden="true">{{ phase.icon }}</span></span>
-      <span class="phase-label">{{ phase.name }}</span>
+    <li class="phase-step state-{{ phase.state }}" data-phase="{{ phase.name }}">
+      <button type="button" class="phase-jump" data-phase="{{ phase.name }}"
+              title="Go to {{ phase.name }} ({{ phase.state }})">
+        <span class="phase-bubble"><span class="phase-icon" aria-hidden="true">{{ phase.icon }}</span></span>
+        <span class="phase-label">{{ phase.name }}</span>
+      </button>
     </li>
     {% endfor %}
   </ol>
 </div>
 
-<p class="crumbs"><a href="/features">Features</a> / {{ feature.project }} / {{ feature.name }}</p>
 <h1>{{ feature.name }}</h1>
 <p class="muted">
   {{ feature.file_path }} · {{ coverage.total }} ACIDs ·
@@ -19,28 +20,60 @@
   {% if feature.draft %}<span class="pill muted">draft</span>{% endif %}
 </p>
 
-<h2 id="phases">Phases</h2>
-<ul class="phases">
+{# console.DETAIL.5 — one section per phase, in pipeline order.
+   console.DETAIL.9 — each section is a collapsible accordion. #}
+<div class="phase-sections" data-feature-id="{{ feature.id }}">
   {% for phase in phases %}
-  <li class="state-{{ phase.state }}">
-    <span class="phase-name">{{ phase.name }}</span>
-    <span class="phase-state state-{{ phase.state }}">{{ phase.state }}</span>
-    {% if phase.gate and phase.state != 'done' %}
-      <form method="post" action="/features/{{ feature.id }}/approve" class="inline">
-        <input type="hidden" name="gate" value="{{ phase.name }}">
-        <input type="hidden" name="decision" value="approved">
-        <input type="text" name="note" placeholder="note (optional)">
-        <button type="submit">Approve</button>
+  <details class="phase-section state-{{ phase.state }}" id="phase-{{ phase.name }}" data-phase="{{ phase.name }}">
+    <summary class="phase-section-head">
+      <span class="phase-dot state-{{ phase.state }}" aria-hidden="true">{{ phase.icon }}</span>
+      <span class="phase-section-title">{{ phase.name }}</span>
+      <span class="phase-section-state">{{ phase.state }}</span>
+    </summary>
+
+    <div class="phase-body">
+    {% if phase.name == 'specify' %}
+      {# console.DETAIL.6 — an inline editor over the feature's spec file. #}
+      <div class="spec-editor-wrap">
+        <div class="code-editor">
+          <pre class="spec-highlight" aria-hidden="true"></pre>
+          <textarea class="spec-editor" spellcheck="false" wrap="off"
+                    aria-label="Spec source (YAML)"></textarea>
+        </div>
+        <div class="spec-editor-bar">
+          <span class="spec-status muted"></span>
+          <div class="spec-actions">
+            <button type="button" class="spec-btn spec-save">Save</button>
+            <div class="spec-split">
+              <button type="button" class="spec-btn spec-validate">Validate</button>
+              <button type="button" class="spec-btn spec-caret" aria-haspopup="menu"
+                      aria-expanded="false" aria-label="More validate options">&#9662;</button>
+              <div class="spec-menu" role="menu" hidden>
+                <button type="button" class="spec-menu-item" role="menuitem" data-action="approve">
+                  Validate, save, and approve
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% elif phase.gate %}
+      <form class="gate-actions" data-gate="{{ phase.name }}">
+        <input type="text" name="note" placeholder="note (optional)" aria-label="Note">
+        <button type="button" class="gate-btn" data-decision="approved">Approve</button>
+        <button type="button" class="gate-btn plain" data-decision="rejected">Reject</button>
+        <span class="gate-status muted"></span>
       </form>
-      <form method="post" action="/features/{{ feature.id }}/approve" class="inline">
-        <input type="hidden" name="gate" value="{{ phase.name }}">
-        <input type="hidden" name="decision" value="rejected">
-        <button type="submit" class="plain">Reject</button>
-      </form>
+    {% else %}
+      <p class="empty">Tooling for this phase is not built yet.</p>
     {% endif %}
-  </li>
+    </div>
+  </details>
   {% endfor %}
-</ul>
+</div>
+
+{# console.DETAIL.7 — everything that predates this layout sits below the rule. #}
+<hr class="legacy-divider">
 
 <h2>Acceptance criteria</h2>
 <table class="acids">

@@ -5,7 +5,7 @@ import pytest
 from salt import coordinator, pipeline
 
 
-def _unit(store, profile, phase="implement"):
+def _unit(store, profile, phase="build"):
     feature = store.find_feature("demo:demo")
     definition = profile.phase(phase)
     return coordinator.Unit(
@@ -17,22 +17,19 @@ def _unit(store, profile, phase="implement"):
     )
 
 
-def _clear_to_implement(store, profile):
-    for phase in ("intake", "spec"):
-        store.add_receipt("demo:demo", phase, "true", "/tmp", 0, None, None, "", "author", "author")
-        pipeline.set_phase(store, profile, "demo:demo", phase, "done", actor="author", role="author")
-    pipeline.approve(store, profile, "demo:demo", "gaps", "approved", actor="human")
-    store.add_receipt("demo:demo", "spec_push", "true", "/tmp", 0, None, None, "", "author", "author")
-    pipeline.set_phase(store, profile, "demo:demo", "spec_push", "done", actor="author", role="author")
+def _clear_to_build(store, profile):
+    store.add_receipt("demo:demo", "specify", "true", "/tmp", 0, None, None, "", "author", "author")
+    pipeline.set_phase(store, profile, "demo:demo", "specify", "done", actor="author", role="author")
+    pipeline.approve(store, profile, "demo:demo", "spec_review", "approved", actor="human")
 
 
 def test_an_eligible_unit_appears_once_gates_pass(wired):
     """console.QUEUE.1"""
     # console.QUEUE.1
     store, profile, _ = wired
-    _clear_to_implement(store, profile)
+    _clear_to_build(store, profile)
     units = coordinator.eligible(store, profile)
-    assert [(unit.phase, unit.role) for unit in units] == [("implement", "implementer")]
+    assert [(unit.phase, unit.role) for unit in units] == [("build", "implementer")]
 
 
 def _force_expiry(store):
@@ -44,14 +41,14 @@ def test_a_live_lease_hides_the_unit_and_expiry_resurfaces_it(wired):
     """pipeline.CLAIM.1"""
     # pipeline.CLAIM.1
     store, profile, _ = wired
-    _clear_to_implement(store, profile)
+    _clear_to_build(store, profile)
     unit = _unit(store, profile)
     coordinator.claim(store, profile, unit, actor="bot", ttl_seconds=600)
     assert coordinator.eligible(store, profile) == []
 
     _force_expiry(store)
     result = coordinator.expire(store)
-    assert result and result[0]["phase"] == "implement"
+    assert result and result[0]["phase"] == "build"
     assert coordinator.eligible(store, profile)
 
 
@@ -59,7 +56,7 @@ def test_only_one_live_claim_per_unit(wired):
     """pipeline.CLAIM.2"""
     # pipeline.CLAIM.2
     store, profile, _ = wired
-    _clear_to_implement(store, profile)
+    _clear_to_build(store, profile)
     unit = _unit(store, profile)
     coordinator.claim(store, profile, unit, actor="a", ttl_seconds=600)
     with pytest.raises(pipeline.TransitionError, match="already claimed"):
@@ -70,7 +67,7 @@ def test_a_claim_records_role_and_actor(wired):
     """pipeline.CLAIM.3"""
     # pipeline.CLAIM.3
     store, profile, _ = wired
-    _clear_to_implement(store, profile)
+    _clear_to_build(store, profile)
     coordinator.claim(store, profile, _unit(store, profile), actor="impl-1", ttl_seconds=600)
     claim = store.live_claims()[0]
     assert claim["role"] == "implementer"
@@ -81,26 +78,25 @@ def test_a_gate_is_never_dispatchable(wired):
     """pipeline.GATE.3"""
     # pipeline.GATE.3
     store, profile, _ = wired
-    for phase in ("intake", "spec"):
-        store.add_receipt("demo:demo", phase, "true", "/tmp", 0, None, None, "", "author", "author")
-        pipeline.set_phase(store, profile, "demo:demo", phase, "done", actor="author", role="author")
+    store.add_receipt("demo:demo", "specify", "true", "/tmp", 0, None, None, "", "author", "author")
+    pipeline.set_phase(store, profile, "demo:demo", "specify", "done", actor="author", role="author")
     units = coordinator.eligible(store, profile)
-    assert all(unit.phase != "gaps" for unit in units)
+    assert all(unit.phase != "spec_review" for unit in units)
     waiting = coordinator.waiting(store, profile)
-    assert waiting and waiting[0].phase == "gaps"
+    assert waiting and waiting[0].phase == "spec_review"
 
 
 def test_a_gate_cannot_be_claimed(wired):
     store, profile, _ = wired
-    definition = profile.phase("gaps")
-    unit = coordinator.Unit("demo:demo", "demo", "demo", "gaps", definition.owner)
+    definition = profile.phase("spec_review")
+    unit = coordinator.Unit("demo:demo", "demo", "demo", "spec_review", definition.owner)
     with pytest.raises(pipeline.TransitionError, match="gate"):
         coordinator.claim(store, profile, unit, actor="bot", ttl_seconds=60)
 
 
 def test_strands_are_counted_and_surface(wired):
     store, profile, _ = wired
-    _clear_to_implement(store, profile)
+    _clear_to_build(store, profile)
     coordinator.claim(store, profile, _unit(store, profile), actor="a", ttl_seconds=600)
     for _ in range(3):
         _force_expiry(store)
@@ -108,7 +104,7 @@ def test_strands_are_counted_and_surface(wired):
         if coordinator.eligible(store, profile):
             coordinator.claim(store, profile, _unit(store, profile), actor="a", ttl_seconds=600)
     stranded = coordinator.stranded(store, profile)
-    assert any(unit.phase == "implement" for unit in stranded)
+    assert any(unit.phase == "build" for unit in stranded)
 
 
 def test_settings_have_defaults_and_setters(store, profile):

@@ -20,10 +20,10 @@ def test_actor_and_role_are_recorded(store):
     """pipeline.RECEIPT.2"""
     # pipeline.RECEIPT.2
     store.add_receipt(
-        "demo:demo", "implement", "pytest -q", "/tmp", 0, "abc", "digest", "tail",
+        "demo:demo", "build", "pytest -q", "/tmp", 0, "abc", "digest", "tail",
         "implementer-1", "implementer",
     )
-    row = store.valid_receipt("demo:demo", "implement")
+    row = store.valid_receipt("demo:demo", "build")
     assert row["actor"] == "implementer-1"
     assert row["role"] == "implementer"
 
@@ -35,13 +35,13 @@ def test_a_failing_command_cannot_satisfy_a_phase(wired):
     feature_id = "demo:demo"
     receipt = run_command("false", cwd=repo)
     store.add_receipt(
-        feature_id, "spec", receipt.command, receipt.cwd, receipt.exit_code,
+        feature_id, "specify", receipt.command, receipt.cwd, receipt.exit_code,
         None, receipt.digest, receipt.output_tail, "author", "author",
     )
-    assert store.valid_receipt(feature_id, "spec") is None
+    assert store.valid_receipt(feature_id, "specify") is None
     with pytest.raises(pipeline.TransitionError):
         pipeline.set_phase(
-            store, profile, feature_id, "spec", "done", actor="author", role="author"
+            store, profile, feature_id, "specify", "done", actor="author", role="author"
         )
 
 

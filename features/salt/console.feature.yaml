@@ -22,6 +22,16 @@ components:
       2: The detail page shows receipts with their command, exit code and actor
       3: The detail page shows the approval history
       4: The detail shows a phase indicator across the top — one bubble per phase in order, joined by a line, each labelled, with status conveyed by the bubble's colour and an icon
+      5: The detail shows one section per phase, in pipeline order, each headed by the phase name and its state
+      6: The Specify section is an inline editor that loads the feature's spec file and saves edits back, after validating them as YAML
+      7: The sections that predate this layout (acceptance criteria, receipts, approvals, runs) sit below a horizontal rule, separated from the per-phase sections
+      8: The Specify editor highlights the spec's structure — the feature name, the ACID group keys and requirement numbers, structural keys, comments and booleans — so the parts that become ACIDs stand out
+      9: Each phase is a collapsible section; all start collapsed, and on entry only the first phase that is not complete is expanded
+      10: The phase timeline stays pinned to the top of the detail pane while its content scrolls beneath it
+      11: Clicking a phase in the timeline expands that phase's section and collapses all the others
+      12: The Specify editor's actions are right-aligned below it — Save, and a split Validate button whose menu offers Validate, save, and approve
+      13: Saving a changed spec marks specify started; validating it marks specify done with a recorded receipt; validating and approving also marks the spec_review gate done
+      14: The Validate menu renders above all other content; the phase section does not clip it
   ROSTER_VIEW:
     name: Roster view
     description: Who owns what.

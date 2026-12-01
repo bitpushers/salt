@@ -1,5 +1,14 @@
-# The default workflow profile: the ten phases we actually use, the roster that owns
+# The default workflow profile: the six phases we actually use, the roster that owns
 # them, and the gates only a human can pass.
+#
+# The phases are SIPOC-shaped: each one has a distinct output and a distinct consumer,
+# so none is a duplicate of its neighbour. Two are human gates (a spec review and an
+# acceptance), shown as first-class steps because a gate you can see is one you pass.
+#
+#   specify  → spec_review* → build → verify → acceptance* → land
+#   (author)   (human)        (impl)  (verifier) (human)     (committer)
+#
+# * human gate.
 #
 # `runner` is a command template. {brief} is replaced with the path of the brief Salt
 # writes for the unit. The default prints the brief into the run log, which is a
@@ -34,52 +43,41 @@ runner = "cat {brief}"
 name = "committer"
 runner = "cat {brief}"
 
+# Specify: clarify, contradiction-check, write and validate the spec. Output: a
+# validated spec with ACIDs. Consumer: the human reviewer, then the implementer.
 [[phase]]
-name = "intake"
+name = "specify"
 owner = "author"
 gate = false
 
+# Spec review (gate): a human approves the spec before any code is written.
 [[phase]]
-name = "spec"
-owner = "author"
-gate = false
-
-[[phase]]
-name = "gaps"
+name = "spec_review"
 owner = "human"
 gate = true
 
+# Build: implement the code together with its tests, citing ACIDs. Output: a commit
+# with code + tests. Consumer: the verifier.
 [[phase]]
-name = "spec_push"
-owner = "author"
-gate = false
-
-[[phase]]
-name = "implement"
+name = "build"
 owner = "implementer"
 gate = false
 
-[[phase]]
-name = "tests"
-owner = "implementer"
-gate = false
-
+# Verify: run the suite and prove the built thing runs; record evidence. Output:
+# green receipts. Consumer: the human acceptor, then the repo.
 [[phase]]
 name = "verify"
 owner = "verifier"
 gate = false
 
+# Acceptance (gate): a human accepts the delivered work before it lands.
 [[phase]]
-name = "commit"
-owner = "committer"
-gate = false
-
-[[phase]]
-name = "sync"
-owner = "committer"
-gate = false
-
-[[phase]]
-name = "review"
+name = "acceptance"
 owner = "human"
 gate = true
+
+# Land: commit/push to main and reconcile Salt's state. Output: merged + reconciled.
+[[phase]]
+name = "land"
+owner = "committer"
+gate = false

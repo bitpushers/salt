@@ -60,14 +60,10 @@ if it fails, report the failure and leave the unit to expire.
 """
 
 EVIDENCE = {
-    "intake": "the refinement questions are answered — record a note on the feature.",
-    "spec": "the spec exists and validates; prove it by running the validator.",
-    "spec_push": "the spec is committed and pushed; prove it with the git command.",
-    "implement": "code citing these ACIDs exists in a commit.",
-    "tests": "the test command exits zero and every ACID has at least one test reference.",
-    "verify": "the built thing runs and responds; prove it with the boot or curl command.",
-    "commit": "the work is pushed; prove it with `git push`.",
-    "sync": "state is written and counts reconcile; prove it with the ingest command.",
+    "specify": "the spec exists and validates; prove it by running the validator (salt ingest).",
+    "build": "code citing these ACIDs exists in a commit, together with its tests.",
+    "verify": "the test suite is green and the built thing runs; prove it with the test/boot command.",
+    "land": "the work is pushed and Salt's state reconciles; prove it with git push and salt ingest.",
 }
 
 

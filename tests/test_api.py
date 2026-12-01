@@ -36,12 +36,9 @@ def app_client(wired, tmp_path, profile):
 
 
 def _advance(store, profile, feature_id="demo:demo"):
-    for phase in ("intake", "spec"):
-        store.add_receipt(feature_id, phase, "true", "/tmp", 0, None, None, "", "author", "author")
-        pipeline.set_phase(store, profile, feature_id, phase, "done", actor="author", role="author")
-    pipeline.approve(store, profile, feature_id, "gaps", "approved", actor="human")
-    store.add_receipt(feature_id, "spec_push", "true", "/tmp", 0, None, None, "", "author", "author")
-    pipeline.set_phase(store, profile, feature_id, "spec_push", "done", actor="author", role="author")
+    store.add_receipt(feature_id, "specify", "true", "/tmp", 0, None, None, "", "author", "author")
+    pipeline.set_phase(store, profile, feature_id, "specify", "done", actor="author", role="author")
+    pipeline.approve(store, profile, feature_id, "spec_review", "approved", actor="human")
 
 
 def test_board_lists_features_from_every_project(app_client):
@@ -99,7 +96,7 @@ def test_detail_shows_receipts(app_client):
     client, store, profile = app_client
     store.add_receipt(
         "demo:demo",
-        "spec",
+        "specify",
         "pytest -q",
         "/tmp",
         0,
@@ -118,7 +115,7 @@ def test_detail_shows_approvals(app_client):
     """console.DETAIL.3"""
     # console.DETAIL.3
     client, store, profile = app_client
-    pipeline.approve(store, profile, "demo:demo", "gaps", "approved", note="looks right", actor="human", channel="web")
+    pipeline.approve(store, profile, "demo:demo", "spec_review", "approved", note="looks right", actor="human", channel="web")
     body = client.get("/features/demo:demo").text
     assert "looks right" in body
 
@@ -130,13 +127,156 @@ def test_detail_shows_a_phase_indicator_across_the_top(app_client):
     _advance(store, profile)
     body = client.get("/features/demo:demo").text
     assert 'class="phase-track"' in body
-    assert body.count('class="phase-bubble"') >= 10  # one bubble per phase
+    assert body.count('class="phase-bubble"') >= 6  # one bubble per phase
     assert "phase-label" in body
     # status shown by colour class and an icon
     assert "state-done" in body
     assert "✓" in body
-    # the indicator sits above the breadcrumb — across the top of the pane
-    assert body.index('class="phase-track"') < body.index('class="crumbs"')
+    # the indicator sits above the per-phase sections — across the top of the pane
+    assert body.index('class="phase-track"') < body.index('class="phase-sections"')
+
+
+def test_detail_shows_one_section_per_phase(app_client):
+    """console.DETAIL.5"""
+    # console.DETAIL.5
+    client, _, _ = app_client
+    body = client.get("/features/demo:demo").text
+    assert body.count('class="phase-section ') >= 6
+    for name in ("specify", "spec_review", "build", "verify", "acceptance", "land"):
+        assert f'id="phase-{name}"' in body
+
+
+def test_phase_sections_are_collapsible_accordions(app_client):
+    """console.DETAIL.9"""
+    # console.DETAIL.9
+    client, _, _ = app_client
+    body = client.get("/features/demo:demo").text
+    assert '<details class="phase-section' in body
+    assert '<summary class="phase-section-head"' in body
+    # the server does not pre-open any section; the client opens the first incomplete one
+    assert " open>" not in body
+
+
+def test_timeline_phases_are_clickable(app_client):
+    """console.DETAIL.11"""
+    # console.DETAIL.11
+    client, _, _ = app_client
+    body = client.get("/features/demo:demo").text
+    assert 'class="phase-jump"' in body
+    assert body.count("data-phase=") >= 12  # one on each timeline step and its button
+
+
+def test_specify_section_is_an_inline_editor(app_client):
+    """console.DETAIL.6"""
+    # console.DETAIL.6
+    client, _, _ = app_client
+    assert 'class="spec-editor"' in client.get("/features/demo:demo").text
+    data = client.get("/api/spec/demo:demo").json()
+    assert "GREETING" in data["content"]
+    edited = data["content"].replace("A demo feature.", "A demo feature (edited).")
+    resp = client.post("/api/spec/demo:demo", json={"content": edited, "action": "save"})
+    assert resp.status_code == 200 and resp.json()["changed"] is True
+    assert "edited" in client.get("/api/spec/demo:demo").json()["content"]
+
+
+def test_spec_save_rejects_invalid_yaml(app_client):
+    """console.DETAIL.6"""
+    # console.DETAIL.6
+    client, _, _ = app_client
+    before = client.get("/api/spec/demo:demo").json()["content"]
+    resp = client.post("/api/spec/demo:demo", json={"content": "feature: [unclosed"})
+    assert resp.status_code == 422
+    assert client.get("/api/spec/demo:demo").json()["content"] == before
+
+
+def test_save_marks_specify_started(app_client):
+    """console.DETAIL.13"""
+    # console.DETAIL.13
+    client, _, _ = app_client
+    data = client.get("/api/spec/demo:demo").json()
+    edited = data["content"].replace("A demo feature.", "A demo feature (edited).")
+    resp = client.post("/api/spec/demo:demo", json={"content": edited, "action": "save"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["changed"] is True
+    assert body["phases"]["specify"] == "started"
+
+
+def test_save_without_changes_leaves_the_phase_alone(app_client):
+    """console.DETAIL.13"""
+    # console.DETAIL.13
+    client, _, _ = app_client
+    content = client.get("/api/spec/demo:demo").json()["content"]
+    resp = client.post("/api/spec/demo:demo", json={"content": content, "action": "save"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["changed"] is False
+    assert body["phases"]["specify"] != "done"
+
+
+def test_validate_marks_specify_done(app_client):
+    """console.DETAIL.13"""
+    # console.DETAIL.13
+    client, _, _ = app_client
+    content = client.get("/api/spec/demo:demo").json()["content"]
+    resp = client.post("/api/spec/demo:demo", json={"content": content, "action": "validate"})
+    assert resp.status_code == 200
+    phases = resp.json()["phases"]
+    assert phases["specify"] == "done"
+    assert phases["spec_review"] != "done"
+
+
+def test_validate_and_approve_marks_the_spec_review_gate_done(app_client):
+    """console.DETAIL.13"""
+    # console.DETAIL.13
+    client, _, _ = app_client
+    content = client.get("/api/spec/demo:demo").json()["content"]
+    resp = client.post("/api/spec/demo:demo", json={"content": content, "action": "approve"})
+    assert resp.status_code == 200
+    phases = resp.json()["phases"]
+    assert phases["specify"] == "done"
+    assert phases["spec_review"] == "done"
+
+
+def test_validate_rejects_invalid_yaml_without_changing_the_phase(app_client):
+    """console.DETAIL.13"""
+    # console.DETAIL.13
+    client, _, _ = app_client
+    before = client.get("/api/spec/demo:demo").json()["content"]
+    resp = client.post(
+        "/api/spec/demo:demo", json={"content": "feature: [unclosed", "action": "validate"}
+    )
+    assert resp.status_code == 422
+    assert client.get("/api/spec/demo:demo").json()["content"] == before
+
+
+def test_specify_actions_are_save_and_split_validate(app_client):
+    """console.DETAIL.12"""
+    # console.DETAIL.12
+    client, _, _ = app_client
+    body = client.get("/features/demo:demo").text
+    assert ">Save<" in body
+    assert ">Validate<" in body
+    assert "Validate, save, and approve" in body
+    assert 'class="spec-split"' in body
+
+
+def test_specify_editor_has_a_highlight_layer(app_client):
+    """console.DETAIL.8"""
+    # console.DETAIL.8
+    client, _, _ = app_client
+    body = client.get("/features/demo:demo").text
+    assert 'class="spec-highlight"' in body
+    assert 'class="spec-editor"' in body
+
+
+def test_legacy_sections_sit_below_a_rule(app_client):
+    """console.DETAIL.7"""
+    # console.DETAIL.7
+    client, _, _ = app_client
+    body = client.get("/features/demo:demo").text
+    assert 'class="legacy-divider"' in body
+    assert body.index('class="legacy-divider"') < body.index("Acceptance criteria")
 
 
 def test_roster_lists_roles_and_runners(app_client):
@@ -163,7 +303,7 @@ def test_queue_lists_eligible_units(app_client):
     _advance(store, profile)
     body = client.get("/queue").text
     assert "Eligible" in body
-    assert "implement" in body
+    assert "build" in body
 
 
 def test_queue_lists_live_leases(app_client):
@@ -183,7 +323,7 @@ def test_queue_lists_stranded_units(app_client):
     # console.QUEUE.3
     client, store, profile = app_client
     _advance(store, profile)
-    pipeline.set_phase(store, profile, "demo:demo", "implement", "blocked", actor="bot")
+    pipeline.set_phase(store, profile, "demo:demo", "build", "blocked", actor="bot")
     body = client.get("/queue").text
     assert "Stranded" in body
     assert "blocked" in body
@@ -329,7 +469,7 @@ def test_api_receipt_with_nonzero_exit_is_refused(app_client):
     client, store, _ = app_client
     response = client.post(
         "/api/receipts",
-        json={"feature": "demo:demo", "phase": "implement", "exit_code": 1, "command": "false"},
+        json={"feature": "demo:demo", "phase": "build", "exit_code": 1, "command": "false"},
     )
     assert response.status_code == 409
     assert store.receipts("demo:demo") == []
@@ -338,7 +478,7 @@ def test_api_receipt_with_nonzero_exit_is_refused(app_client):
 def test_api_approval_rejects_a_non_gate_phase(app_client):
     client, _, _ = app_client
     response = client.post(
-        "/api/approvals", json={"feature": "demo:demo", "gate": "implement", "decision": "approved"}
+        "/api/approvals", json={"feature": "demo:demo", "gate": "build", "decision": "approved"}
     )
     assert response.status_code == 422
 
@@ -347,7 +487,7 @@ def test_web_approval_records_the_web_channel(app_client):
     client, store, _ = app_client
     client.post(
         "/features/demo:demo/approve",
-        data={"gate": "gaps", "decision": "approved", "note": "from the ipad"},
+        data={"gate": "spec_review", "decision": "approved", "note": "from the ipad"},
         follow_redirects=False,
     )
     assert store.approvals("demo:demo")[0]["channel"] == "web"
