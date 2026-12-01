@@ -1,3 +1,16 @@
+{# console.DETAIL.4 — "bubbles on a rope": one bubble per phase, in order, joined by
+   a line; each labelled, with status shown by the bubble's colour and icon. #}
+<div class="phase-track-wrap">
+  <ol class="phase-track" aria-label="Phase progress">
+    {% for phase in phases %}
+    <li class="phase-step state-{{ phase.state }}" title="{{ phase.name }} · {{ phase.state }}">
+      <span class="phase-bubble"><span class="phase-icon" aria-hidden="true">{{ phase.icon }}</span></span>
+      <span class="phase-label">{{ phase.name }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+
 <p class="crumbs"><a href="/features">Features</a> / {{ feature.project }} / {{ feature.name }}</p>
 <h1>{{ feature.name }}</h1>
 <p class="muted">

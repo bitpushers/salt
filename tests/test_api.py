@@ -123,6 +123,22 @@ def test_detail_shows_approvals(app_client):
     assert "looks right" in body
 
 
+def test_detail_shows_a_phase_indicator_across_the_top(app_client):
+    """console.DETAIL.4"""
+    # console.DETAIL.4
+    client, store, profile = app_client
+    _advance(store, profile)
+    body = client.get("/features/demo:demo").text
+    assert 'class="phase-track"' in body
+    assert body.count('class="phase-bubble"') >= 10  # one bubble per phase
+    assert "phase-label" in body
+    # status shown by colour class and an icon
+    assert "state-done" in body
+    assert "✓" in body
+    # the indicator sits above the breadcrumb — across the top of the pane
+    assert body.index('class="phase-track"') < body.index('class="crumbs"')
+
+
 def test_roster_lists_roles_and_runners(app_client):
     """console.ROSTER_VIEW.1"""
     # console.ROSTER_VIEW.1

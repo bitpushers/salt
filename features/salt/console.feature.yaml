@@ -21,6 +21,7 @@ components:
       1: The detail page lists every ACID with its state and its reference counts
       2: The detail page shows receipts with their command, exit code and actor
       3: The detail page shows the approval history
+      4: The detail shows a phase indicator across the top — one bubble per phase in order, joined by a line, each labelled, with status conveyed by the bubble's colour and an icon
   ROSTER_VIEW:
     name: Roster view
     description: Who owns what.

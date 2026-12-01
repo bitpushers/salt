@@ -151,13 +151,28 @@ def create_app(
         counts = store.ref_counts(feature["id"])
         states = store.phase_states(feature["id"])
         phases = []
+        # console.DETAIL.4 — the indicator conveys status by colour and icon.
+        phase_icons = {
+            "pending": "○",
+            "started": "▶",
+            "blocked": "✕",
+            "done": "✓",
+            "gate": "⚑",
+        }
         for name in profile.phase_names:
             definition = profile.phase(name)
             row = states.get(name)
             state = row["state"] if row else "pending"
             if definition and definition.gate and state != "done":
                 state = "gate"
-            phases.append({"name": name, "state": state, "gate": bool(definition and definition.gate)})
+            phases.append(
+                {
+                    "name": name,
+                    "state": state,
+                    "gate": bool(definition and definition.gate),
+                    "icon": phase_icons.get(state, "○"),
+                }
+            )
         runs = [
             row
             for row in store.runs(200)
